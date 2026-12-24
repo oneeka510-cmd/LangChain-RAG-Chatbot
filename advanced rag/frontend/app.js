@@ -55,13 +55,20 @@ function addMessage(role, text, result = null) {
     article.textContent = text;
   } else {
     article.innerHTML = `<div class="answer">${renderMarkdown(text)}</div>`;
+    if (result?.web_search_error) {
+      article.innerHTML += `<p class="meta">${escapeHtml(result.web_search_error)}</p>`;
+    }
     if (result?.sources.length) {
       const sourceLabel = result.sources.length === 1 ? "source" : "sources";
       article.innerHTML += `<div class="meta">${result.sources.length} ${sourceLabel}</div>`;
       const sources = document.createElement("div");
       sources.className = "sources";
       result.sources.forEach((source) => {
-        sources.innerHTML += `<details class="source"><summary>[${source.citation}] ${escapeHtml(source.source)} · page ${source.page}</summary><p>${escapeHtml(source.preview)}…</p></details>`;
+        const location = source.kind === "web" ? "web" : `page ${source.page}`;
+        const link = source.kind === "web" && /^https?:\/\//i.test(source.url || "")
+          ? `<p><a href="${escapeHtml(source.url).replace(/"/g, "&quot;")}" target="_blank" rel="noopener noreferrer">${escapeHtml(source.url)}</a></p>`
+          : "";
+        sources.innerHTML += `<details class="source"><summary>[${source.citation}] ${escapeHtml(source.source)} · ${location}</summary><p>${escapeHtml(source.preview)}…</p>${link}</details>`;
       });
       article.appendChild(sources);
     }

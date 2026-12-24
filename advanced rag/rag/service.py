@@ -11,6 +11,7 @@ from .config import Settings
 from .ingestion import read_cached_chunks
 from .memory import SummarizingMemory
 from .retrieval import HybridRetriever, ScoredDocument, confidence
+from .web_search import SEARCH_ERROR, WebSearchFallback
 
 
 REFUSAL = "I could not find relevant information in the knowledge base."
@@ -85,6 +86,8 @@ class AdvancedRAG:
             reranker=reranker,
         )
         self.llm = self._create_llm()
+        search_key = os.getenv("TAVILY_API_KEY", "").strip()
+        self.web_search = WebSearchFallback(self.llm, search_key) if self.llm and search_key else None
 
         self.retrieval_chain = (
             RunnablePassthrough.assign(results=RunnableLambda(self._retrieve_for_chain))
@@ -147,6 +150,22 @@ class AdvancedRAG:
         retrieved = self.retrieval_chain.invoke({"question": question})
         results = retrieved["results"]
         score = retrieved["confidence"]
+        search_error = None
+        if self.web_search:
+            evidence = results if score >= threshold else []
+            payload = {"question": question, "history": memory.render(), "results": evidence}
+            try:
+                result = self.web_search.run(
+                    question,
+                    payload["history"],
+                    self._prepare_generation(payload)["context"],
+                    self._sources(evidence),
+                )
+            except Exception:
+                search_error = SEARCH_ERROR
+            else:
+                memory.add(question, result["answer"], self.llm)
+                return {**result, "confidence": score}
         if score < threshold:
             answer = REFUSAL
             sources = []
@@ -159,7 +178,10 @@ class AdvancedRAG:
             )
             memory.add(question, answer, self.llm)
             answer, sources = ensure_citations(answer, self._sources(results))
-        return {"answer": answer, "confidence": score, "sources": sources}
+        result = {"answer": answer, "confidence": score, "sources": sources}
+        if search_error:
+            result["web_search_error"] = search_error
+        return result
 
     def inspect(self, question: str) -> dict:
         results = self.retriever.retrieve(question)
