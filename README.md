@@ -1,4 +1,4 @@
-# Progressive RAG Development with LangChain
+# Agentic RAG Chatbot with Web Search Fallback
 
 ![Advanced RAG web interface](<advanced rag/assets/frontend-preview.png>)
 
@@ -15,6 +15,8 @@ This repository documents my journey of learning and building Retrieval-Augmente
 Instead of building a single project, I progressively improved the architecture, retrieval quality, and user experience through multiple versions.
 
 The goal is to understand not only *how* to build a RAG system, but also *why* each design decision matters.
+
+The advanced version includes optional model-directed web search when document evidence is insufficient, while retaining the existing LangChain, ChromaDB, hybrid retrieval, reranking, and conversational memory setup.
 
 ---
 
@@ -288,7 +290,7 @@ Determine whether retrieved documents are relevant enough before generating an a
 
 ### Score Threshold Filtering
 
-Avoid answering when retrieval confidence is too low.
+Exclude low-confidence document evidence. In document-only mode, refuse when retrieval confidence is too low; with web fallback configured, the model can search for missing public information.
 
 ### Memory Summarization
 
@@ -313,6 +315,29 @@ Use rerankers to improve retrieval quality before sending context to the LLM.
 ### Full LCEL Retrieval Chains
 
 Move toward fully composable LangChain pipelines.
+
+### Agentic Web Search Fallback
+
+With `TAVILY_API_KEY` and a tool-capable Hugging Face model/provider configured, the model assesses document evidence, calls a LangChain `search_web` tool when public information is missing, and can refine its query after seeing results. The code enforces at most two searches per question. Answers distinguish document citations from web sources with URLs. Without a Tavily key, the existing document-only flow remains available.
+
+```mermaid
+flowchart TD
+    Q[Question and conversation context] --> R[Hybrid document retrieval and reranking]
+    R --> C[Apply document confidence threshold]
+    C --> E{Web fallback configured?}
+    E -- No --> D[Existing document answer or refusal]
+    E -- Yes --> A[Model assesses evidence]
+    A -- Sufficient --> F[Grounded answer with citations]
+    A -- Public evidence missing --> B{Search budget remaining?}
+    B -- Yes --> W[Model calls search_web]
+    W --> T[Tavily evidence or tool error]
+    T --> A
+    B -- No --> G[Answer supported parts or abstain]
+    A -- Required document evidence missing --> G
+    A -- Tool calling unavailable --> D
+```
+
+See the [advanced setup and limitations](<advanced rag/README.md#agentic-web-search>) for configuration, source handling, query privacy, and tests.
 
 ### Evaluation Framework
 
