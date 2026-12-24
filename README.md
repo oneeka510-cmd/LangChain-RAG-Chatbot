@@ -1,12 +1,91 @@
 # Agentic RAG Chatbot with Web Search Fallback
 
+A document-grounded chatbot built with LangChain, ChromaDB, hybrid retrieval, reranking, and conversational memory. The latest version adds optional model-directed web search when document evidence is missing or incomplete.
+
+## Latest Update: Agentic Web Search Fallback
+
+With `TAVILY_API_KEY` and a tool-capable Hugging Face model/provider configured, the model assesses document evidence, calls a LangChain `search_web` tool when public information is missing, and can refine its query after seeing results. The code enforces at most two searches per question. Answers distinguish document citations from web sources with URLs. Without a Tavily key, the existing document-only flow remains available.
+
+```mermaid
+flowchart TD
+    Q[Question and conversation context] --> R[Hybrid document retrieval and reranking]
+    R --> C[Apply document confidence threshold]
+    C --> E{Web fallback configured?}
+    E -- No --> D[Existing document answer or refusal]
+    E -- Yes --> A[Model assesses evidence]
+    A -- Sufficient --> F[Grounded answer with citations]
+    A -- Public evidence missing --> B{Search budget remaining?}
+    B -- Yes --> W[Model calls search_web]
+    W --> T[Tavily evidence or tool error]
+    T --> A
+    B -- No --> G[Answer supported parts or abstain]
+    A -- Required document evidence missing --> G
+    A -- Tool calling unavailable --> D
+```
+
+See the [advanced setup and limitations](<advanced rag/README.md#agentic-web-search>) for configuration, source handling, query privacy, and tests.
+
+To enable the latest feature, set `TAVILY_API_KEY` alongside your Hugging Face token in `advanced rag/.env` and restart the server. The configured model and inference provider must support structured tool calling. See the [run instructions](<advanced rag/README.md#run-locally>).
+
+---
+
+# Current Version: Advanced RAG
+
+The advanced version is implemented in [`advanced rag/`](<advanced rag/README.md>). It builds on the Intermediate RAG architecture while keeping the earlier learning phases unchanged.
+
 ![Advanced RAG web interface](<advanced rag/assets/frontend-preview.png>)
 
-![Basic version](<Basic_RAG/Screenshot 2026-06-14 210947.png>)
+## Implemented Improvements
 
-![Intermediate Version](Intermediate_RAG/image.png)
+### Minimal Web UI
 
-![Also intermediate version showing context resolution](image.png)
+A responsive chat interface built with raw HTML, CSS, and JavaScript, served by a small FastAPI backend.
+
+### Retrieval Confidence Scoring
+
+Determine whether retrieved documents are relevant enough before generating an answer.
+
+### Score Threshold Filtering
+
+Exclude low-confidence document evidence. In document-only mode, refuse when retrieval confidence is too low; with web fallback configured, the model can search for missing public information.
+
+### Memory Summarization
+
+Enable follow-up questions and multi-turn conversations for long conversations too.
+
+### Hybrid Search
+
+Combine:
+
+```text
+Keyword Search
++
+Vector Search
+```
+
+for better retrieval performance.
+
+### Reranking
+
+Use rerankers to improve retrieval quality before sending context to the LLM.
+
+### Full LCEL Retrieval Chains
+
+Move toward fully composable LangChain pipelines.
+
+### Evaluation Framework
+
+Measure:
+
+* Retrieval quality
+* Answer quality
+* Hallucination rate
+
+The advanced folder also includes five sample knowledge documents, an automated retrieval test set, unit tests, portable project-relative paths, and complete setup instructions.
+
+---
+
+# Project History
 
 ## Overview
 
@@ -32,58 +111,11 @@ Advanced RAG (Implemented)
 
 ---
 
-# Phase 1: Basic RAG
-
-## Goal
-
-Build a simple PDF chatbot capable of answering questions from a single document.
-
-## Features
-
-* Single PDF ingestion
-* PDF chunking
-* Hugging Face embeddings
-* Chroma vector database
-* Similarity search
-* PromptTemplate
-* LCEL chains
-* Command-line chatbot
-
-## Architecture
-
-```text
-PDF
- ↓
-Loader
- ↓
-Chunking
- ↓
-Embeddings
- ↓
-ChromaDB
- ↓
-Similarity Search
- ↓
-Prompt
- ↓
-LLM
- ↓
-Answer
-```
-
-## Key Concepts Learned
-
-* Documents vs Strings
-* Chunking strategies
-* Embeddings
-* Vector databases
-* Similarity search
-* Prompt templates
-* LangChain chains
-
----
-
 # Phase 2: Intermediate RAG
+
+![Intermediate Version](Intermediate_RAG/image.png)
+
+![Intermediate version showing context resolution](image.png)
 
 ## Goal
 
@@ -262,6 +294,59 @@ Answer + Citations
 
 ---
 
+# Phase 1: Basic RAG
+
+![Basic version](<Basic_RAG/Screenshot 2026-06-14 210947.png>)
+
+## Goal
+
+Build a simple PDF chatbot capable of answering questions from a single document.
+
+## Features
+
+* Single PDF ingestion
+* PDF chunking
+* Hugging Face embeddings
+* Chroma vector database
+* Similarity search
+* PromptTemplate
+* LCEL chains
+* Command-line chatbot
+
+## Architecture
+
+```text
+PDF
+ ↓
+Loader
+ ↓
+Chunking
+ ↓
+Embeddings
+ ↓
+ChromaDB
+ ↓
+Similarity Search
+ ↓
+Prompt
+ ↓
+LLM
+ ↓
+Answer
+```
+
+## Key Concepts Learned
+
+* Documents vs Strings
+* Chunking strategies
+* Embeddings
+* Vector databases
+* Similarity search
+* Prompt templates
+* LangChain chains
+
+---
+
 # Lessons Learned
 
 One of the biggest lessons from this project was:
@@ -271,83 +356,6 @@ One of the biggest lessons from this project was:
 A stronger model cannot compensate for poor retrieval.
 
 Understanding retrieval became more important than simply changing LLMs.
-
----
-
-# Phase 3: Advanced RAG
-
-The advanced version is implemented in [`advanced rag/`](<advanced rag/README.md>). It builds on the Intermediate RAG architecture while keeping the earlier learning phases unchanged.
-
-## Implemented Improvements
-
-### Minimal Web UI
-
-A responsive chat interface built with raw HTML, CSS, and JavaScript, served by a small FastAPI backend.
-
-### Retrieval Confidence Scoring
-
-Determine whether retrieved documents are relevant enough before generating an answer.
-
-### Score Threshold Filtering
-
-Exclude low-confidence document evidence. In document-only mode, refuse when retrieval confidence is too low; with web fallback configured, the model can search for missing public information.
-
-### Memory Summarization
-
-Enable follow-up questions and multi-turn conversations for long conversations too.
-
-### Hybrid Search
-
-Combine:
-
-```text
-Keyword Search
-+
-Vector Search
-```
-
-for better retrieval performance.
-
-### Reranking
-
-Use rerankers to improve retrieval quality before sending context to the LLM.
-
-### Full LCEL Retrieval Chains
-
-Move toward fully composable LangChain pipelines.
-
-### Agentic Web Search Fallback
-
-With `TAVILY_API_KEY` and a tool-capable Hugging Face model/provider configured, the model assesses document evidence, calls a LangChain `search_web` tool when public information is missing, and can refine its query after seeing results. The code enforces at most two searches per question. Answers distinguish document citations from web sources with URLs. Without a Tavily key, the existing document-only flow remains available.
-
-```mermaid
-flowchart TD
-    Q[Question and conversation context] --> R[Hybrid document retrieval and reranking]
-    R --> C[Apply document confidence threshold]
-    C --> E{Web fallback configured?}
-    E -- No --> D[Existing document answer or refusal]
-    E -- Yes --> A[Model assesses evidence]
-    A -- Sufficient --> F[Grounded answer with citations]
-    A -- Public evidence missing --> B{Search budget remaining?}
-    B -- Yes --> W[Model calls search_web]
-    W --> T[Tavily evidence or tool error]
-    T --> A
-    B -- No --> G[Answer supported parts or abstain]
-    A -- Required document evidence missing --> G
-    A -- Tool calling unavailable --> D
-```
-
-See the [advanced setup and limitations](<advanced rag/README.md#agentic-web-search>) for configuration, source handling, query privacy, and tests.
-
-### Evaluation Framework
-
-Measure:
-
-* Retrieval quality
-* Answer quality
-* Hallucination rate
-
-The advanced folder also includes five sample knowledge documents, an automated retrieval test set, unit tests, portable project-relative paths, and complete setup instructions.
 
 ---
 
